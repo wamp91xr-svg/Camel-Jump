@@ -1,13 +1,19 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Camel Jump</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1b1f3b">
 <style>html,body{margin:0;height:100%;background:#1b1f3b;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 body{display:flex;align-items:center;justify-content:center}
-canvas{width:min(100vw,calc(100vh*8/3));aspect-ratio:8/3;image-rendering:pixelated;display:block}</style></head>
+canvas{image-rendering:pixelated;display:block}#nm{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.65);z-index:5}
+.bx{background:#fbeacb;color:#4a3018;border:4px solid #4a3018;padding:18px;width:min(80vw,320px);font-family:monospace;text-align:center;display:flex;flex-direction:column;gap:12px;font-size:18px}
+.bx input{font:bold 20px monospace;padding:10px;border:3px solid #4a3018;background:#fff;color:#4a3018;text-align:center;text-transform:uppercase;width:100%;box-sizing:border-box}
+.r{display:flex;gap:10px}.r button{flex:1;font:bold 18px monospace;padding:12px;border:3px solid #4a3018;background:#b91c1c;color:#fff}.r #sk{background:#fbeacb;color:#4a3018}
+</style></head>
 <body><canvas id="c" width="800" height="300"></canvas>
+<div id="nm"><div class="bx"><b>NEW TOP 3 SCORE!</b><span id="ns"></span><input id="ni" maxlength="10" placeholder="YOUR NAME" autocomplete="off"><div class="r"><button id="sv">SAVE</button><button id="sk">SKIP</button></div></div></div>
 <script>
-const c=document.getElementById('c'),x=c.getContext('2d'),W=800,H=300,G=250,P=3;
-x.imageSmoothingEnabled=false;
+const c=document.getElementById('c'),x=c.getContext('2d'),P=3;let W=450,H=800,G=496;
+function fit(){const w=innerWidth,h=innerHeight;W=450;H=Math.max(560,Math.round(450*h/w));c.width=W;c.height=H;G=Math.round(H*.62);const k=Math.min(w/W,h/H);c.style.width=W*k+'px';c.style.height=H*k+'px';x.imageSmoothingEnabled=false}
+fit();addEventListener('resize',fit);
 let st=0,sp=6,dist=0,cam,obs=[],nt=0,last=0,best=0,overAt=0,ph=0,off=0,sc=0,flash=0,ac;
 try{best=+localStorage.getItem('camelBest')||0}catch(e){}
 const L=(a,b,t)=>a+(b-a)*t,mix=(a,b,t)=>'rgb('+a.map((v,i)=>Math.round(L(v,b[i],t))).join()+')';
@@ -17,12 +23,27 @@ const col=k=>mix(COL[k][0],COL[k][1],nt);
 const CB=[[[20,4]],[[19,7]],[[19,7]],[[19,5]],[[18,4]],[[6,3],[11,3],[18,4]],[[5,4],[10,4],[18,4]],[[3,19]],[[0,20]],[[0,19]],[[1,18]],[[3,15]],[[5,11]]];
 const ROCK=[[[3,4]],[[1,8]],[[0,10]],[[0,10]]];
 function beep(f,d){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.value=.04;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+let naming=false,board=[];
+try{board=JSON.parse(localStorage.getItem('camelTop3')||'[]')}catch(e){}
+board=Array.isArray(board)?board.filter(b=>b&&typeof b.n=='string'&&b.s>0).slice(0,3):[];
+const nm=document.getElementById('nm'),ni=document.getElementById('ni'),nsEl=document.getElementById('ns');
+const qual=v=>v>0&&(board.length<3||v>board[board.length-1].s);
+function askName(){if(st!=2||naming||!qual(sc))return;naming=true;nsEl.textContent='Score: '+sc;nm.style.display='flex';ni.value='';setTimeout(()=>ni.focus(),50);beep(990,.15)}
+function saveName(skip){if(!naming)return;if(!skip){const n=ni.value.trim().toUpperCase().slice(0,10);board.push({n:n||'CAMEL',s:sc});board.sort((a,b)=>b.s-a.s);board=board.slice(0,3);try{localStorage.setItem('camelTop3',JSON.stringify(board))}catch(e){}}
+ nm.style.display='none';naming=false;overAt=Date.now()}
+document.getElementById('sv').addEventListener('click',()=>saveName(false));
+document.getElementById('sk').addEventListener('click',()=>saveName(true));
+ni.addEventListener('keydown',e=>{if(naming)return;if(e.key=='Enter')saveName(false)});
+function drawBoard(y){x.font='bold 18px monospace';x.fillStyle=col('ink');x.textAlign='center';x.fillText('TOP 3',W/2,y);const cs=['#d4a017','#9aa5b1','#b8733a'];
+ for(let i=0;i<3;i++){const b=board[i],yy=y+30+i*26;x.fillStyle=cs[i];x.textAlign='left';x.fillText((i+1)+'.',W/2-110,yy);x.fillStyle=col('ink');x.fillText(b?b.n:'---',W/2-80,yy);x.textAlign='right';x.fillText(b?String(b.s).padStart(5,'0'):'-----',W/2+110,yy)}
+ x.textAlign='center';x.fillStyle=col('ink')}
 function reset(){sp=6;dist=0;ph=0;off=0;sc=0;cam={y:0,v:0,j:false};obs=[];nt=0}
 function jump(){
+ if(naming)return;
  if(st==0){reset();st=1;beep(600,.08)}
  else if(st==2){if(Date.now()-overAt>450){reset();st=1;beep(600,.08)}}
  else if(!cam.j){cam.v=-12.5;cam.j=true;beep(520,.07)}}
-addEventListener('pointerdown',e=>{e.preventDefault();jump()});
+addEventListener('pointerdown',e=>{if(naming)return;e.preventDefault();jump()});
 addEventListener('keydown',e=>{if(['Space','ArrowUp','Enter'].includes(e.code)){e.preventDefault();jump()}});
 function spawn(){
  const r=Math.random();let o;
@@ -30,13 +51,13 @@ function spawn(){
  o.x=W+20;obs.push(o)}
 let nextGap=0;
 function update(dt){
- sp=Math.min(14,6+dist/1800);dist+=sp*dt;off+=sp*dt;ph+=sp*dt*.025;
+ sp=Math.min(12,6+dist/1800);dist+=sp*dt;off+=sp*dt;ph+=sp*dt*.025;
  cam.v+=.7*dt;cam.y+=cam.v*dt;if(cam.y>=0){cam.y=0;cam.v=0;cam.j=false}
  const lx=obs.length?obs[obs.length-1].x:-1e9;
- if(lx<W-nextGap){spawn();nextGap=(Math.random()*.6+.9)*sp*38+160}
+ if(lx<W-nextGap){spawn();nextGap=(Math.random()*.5+.9)*sp*30+120}
  obs.forEach(o=>o.x-=sp*dt);obs=obs.filter(o=>o.x+o.w>-10);
  const y0=G-60+cam.y,a={l:69,r:126,t:y0+P,b:y0+19*P};
- for(const o of obs){if(a.r-3>o.x+3&&a.l+3<o.x+o.w-3&&a.b-3>G-o.h+3&&a.t<G-3){st=2;overAt=Date.now();beep(150,.35);
+ for(const o of obs){if(a.r-3>o.x+3&&a.l+3<o.x+o.w-3&&a.b-3>G-o.h+3&&a.t<G-3){st=2;overAt=Date.now();beep(150,.35);sc=Math.floor(dist/10);setTimeout(askName,500);
   if(sc>best){best=sc;try{localStorage.setItem('camelBest',best)}catch(e){}}}}
  const s=Math.floor(dist/10);if(s>0&&Math.floor(s/100)>Math.floor(sc/100)){beep(880,.1);flash=20}
  sc=s;nt+=(((Math.floor(sc/500)%2)?1:0)-nt)*.02*dt;if(flash>0)flash-=dt}
@@ -60,10 +81,14 @@ function drawObs(o){const k=col('cac');
  const one=(ax)=>{R(ax+7,G-o.h,8,o.h,k);const ay=G-o.h*.55;R(ax,ay,8,5,k);R(ax,ay-12,5,12,k);const by=G-o.h*.7;R(ax+14,by,8,5,k);R(ax+17,by-10,5,10,k)};
  if(o.t=='cc'){one(o.x);const h=o.h;o.h=h*.8;one(o.x+30);o.h=h}else one(o.x)}
 function draw(){
+ const sy0=Math.round(H*.14),ty=Math.round(G*.4);
  x.fillStyle=col('bg');x.fillRect(0,0,W,H);
- if(nt>.05){x.globalAlpha=nt;x.fillStyle='#fff';for(let i=0;i<30;i++){const sx=(i*97)%W,sy=(i*53)%140;if((i+Math.floor(off/30))%5)x.fillRect(sx,sy,2,2)}x.globalAlpha=1}
- x.globalAlpha=1-nt;x.fillStyle='#f59e0b';x.beginPath();x.arc(680,70,26,0,7);x.fill();x.globalAlpha=nt;x.fillStyle='#f4e5b0';x.beginPath();x.arc(680,70,22,0,7);x.fill();
- x.fillStyle=col('bg');x.beginPath();x.arc(690,64,19,0,7);x.fill();x.globalAlpha=1;
+ if(nt>.05){x.globalAlpha=nt;x.fillStyle='#fff';for(let i=0;i<45;i++){const sx=(i*97)%W,sy=(i*53)%Math.round(G-160);if((i+Math.floor(off/30))%5)x.fillRect(sx,sy,2,2)}x.globalAlpha=1}
+ x.globalAlpha=1-nt;x.fillStyle='#f59e0b';x.beginPath();x.arc(W-80,sy0,26,0,7);x.fill();x.globalAlpha=nt;x.fillStyle='#f4e5b0';x.beginPath();x.arc(W-80,sy0,22,0,7);x.fill();
+ x.fillStyle=col('bg');x.beginPath();x.arc(W-70,sy0-6,19,0,7);x.fill();x.globalAlpha=1;
+ const cl=mix([255,248,230],[70,78,120],nt);x.globalAlpha=.7;
+ for(let i=0;i<4;i++){const cx=((i*230-off*.08)%(W+120)+W+120)%(W+120)-60,cy=sy0+40+i*55;R(cx,cy,60,10,cl);R(cx+10,cy-8,40,8,cl);R(cx+20,cy+10,30,8,cl)}
+ x.globalAlpha=1;
  const dk=mix(COL.dune[0].map((v,i)=>L(v,COL.ink[0][i],.12)),COL.dune[1].map((v,i)=>L(v,COL.ink[1][i],.12)),nt);
  const m0=((-off*.15)%1500+1500)%1500-300;mosque(m0,dk);mosque(m0-1500,dk);
  dunes(.2,10,G-30,col('dune'),1);
@@ -73,11 +98,11 @@ function draw(){
  for(let i=0;i<10;i++){const px=((i*97-off)%W+W)%W;R(px,G+10+(i%3)*8,12-(i%2)*6,2,col('ink'))}
  obs.forEach(drawObs);drawCamel();
  x.fillStyle=col('ink');x.font='bold 18px monospace';x.textAlign='right';
- x.globalAlpha=flash>0&&Math.floor(flash/3)%2?0:1;x.fillText(String(sc).padStart(5,'0'),W-16,28);x.globalAlpha=1;
- x.globalAlpha=.6;x.fillText('HI '+String(best).padStart(5,'0'),W-100,28);x.globalAlpha=1;
+ x.globalAlpha=flash>0&&Math.floor(flash/3)%2?0:1;x.fillText(String(sc).padStart(5,'0'),W-16,48);x.globalAlpha=1;
+ x.globalAlpha=.6;x.fillText('HI '+String(best).padStart(5,'0'),W-100,48);x.globalAlpha=1;
  x.textAlign='center';
- if(st==0){x.font='bold 44px monospace';x.fillText('CAMEL JUMP',W/2,100);x.font='bold 26px sans-serif';x.fillText('قفزة الجمل',W/2,138);x.font='bold 18px monospace';x.fillText('TAP TO JUMP',W/2,178)}
- if(st==2){x.font='bold 40px monospace';x.fillText('GAME OVER',W/2,100);x.font='bold 18px monospace';x.fillText('TAP TO RESTART',W/2,138)}}
+ if(st==0){x.font='bold 44px monospace';x.fillText('CAMEL JUMP',W/2,ty);x.font='bold 26px sans-serif';x.fillText('قفزة الجمل',W/2,ty+38);x.font='bold 18px monospace';x.fillText('TAP TO JUMP',W/2,ty+78);drawBoard(ty+130)}
+ if(st==2){x.font='bold 40px monospace';x.fillText('GAME OVER',W/2,ty);x.font='bold 18px monospace';x.fillText('TAP TO RESTART',W/2,ty+38);drawBoard(ty+90)}}
 function loop(n){const dt=Math.min(3,(n-last)/16.667||1);last=n;if(st==1)update(dt);draw();requestAnimationFrame(loop)}
 reset();requestAnimationFrame(loop);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
